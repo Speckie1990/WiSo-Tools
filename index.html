@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BWL Übungstools</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #121212; color: #e0e0e0; font-family: sans-serif; }
+        input { background-color: #2a2a2a !important; border: 1px solid #444 !important; color: white !important; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .tab-btn.active { border-bottom: 2px solid #3b82f6; color: #3b82f6; }
+        .result-row { border-bottom: 1px solid #333; padding: 8px 0; }
+        .highlight { color: #60a5fa; font-weight: bold; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-3xl mx-auto bg-[#1e1e1e] rounded-xl shadow-2xl p-6 border border-gray-800">
+        
+        <div class="flex space-x-4 border-bottom border-gray-700 mb-6 overflow-x-auto">
+            <button onclick="openTab('handelskalk')" class="tab-btn active px-4 py-2 text-sm font-medium transition-all">Handelskalkulation</button>
+            <button onclick="openTab('breakeven')" class="tab-btn px-4 py-2 text-sm font-medium transition-all">Break-Even-Analyse</button>
+            <button onclick="openTab('nwa')" class="tab-btn px-4 py-2 text-sm font-medium transition-all">Nutzwertanalyse</button>
+        </div>
+
+        <div id="handelskalk" class="tab-content active">
+            <h1 class="text-xs uppercase tracking-widest text-gray-500 mb-1">Handelskalkulation</h1>
+            <h2 class="text-xl font-semibold mb-6">Kalkulationsschema für die Prüfung</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div><label class="text-xs text-gray-400">Listeneinkaufspreis (€)</label><input type="number" id="lep" value="1000" oninput="calcHandel()" class="w-full p-2 rounded"></div>
+                <div><label class="text-xs text-gray-400">Rabatt (%)</label><input type="number" id="rabatt" value="10" oninput="calcHandel()" class="w-full p-2 rounded"></div>
+                <div><label class="text-xs text-gray-400">Skonto (%)</label><input type="number" id="skonto" value="2" oninput="calcHandel()" class="w-full p-2 rounded"></div>
+                <div><label class="text-xs text-gray-400">Bezugskosten (€)</label><input type="number" id="bezug" value="50" oninput="calcHandel()" class="w-full p-2 rounded"></div>
+            </div>
+            <div id="resHandel" class="space-y-1 text-sm border-t border-gray-800 pt-4"></div>
+        </div>
+
+        <div id="breakeven" class="tab-content">
+            <h1 class="text-xs uppercase tracking-widest text-gray-500 mb-1">Break-Even-Analyse - Interaktiv</h1>
+            <h2 class="text-sm text-gray-300 mb-6">Der Break-Even-Punkt (Gewinnschwelle) ist die Menge, bei der Erlöse = Kosten sind. Ab hier wird Gewinn gemacht.</h2>
+            <div class="space-y-4">
+                <div><label class="block text-sm mb-1">Fixkosten (€/Monat)</label><input type="number" id="fix" value="5000" oninput="calcBEP()" class="w-full p-3 rounded"></div>
+                <div><label class="block text-sm mb-1">Variable Kosten (€/Stück)</label><input type="number" id="varK" value="30" oninput="calcBEP()" class="w-full p-3 rounded"></div>
+                <div><label class="block text-sm mb-1">Verkaufspreis (€/Stück)</label><input type="number" id="preis" value="80" oninput="calcBEP()" class="w-full p-3 rounded"></div>
+            </div>
+            <div id="resBEP" class="mt-8 space-y-2 border-t border-gray-800 pt-6"></div>
+        </div>
+
+        <div id="nwa" class="tab-content">
+            <h1 class="text-xs uppercase tracking-widest text-gray-500 mb-1">Nutzwertanalyse</h1>
+            <h2 class="text-xl font-semibold mb-4">Interaktives Tool für Standort- oder Nutzwertübungen</h2>
+            <p class="text-xs text-gray-400 mb-4">Gewichtung in % (Summe muss 100 ergeben), Bewertung 1-10 Punkte.</p>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm border-collapse">
+                    <thead>
+                        <tr class="border-b border-gray-700">
+                            <th class="p-2">Kriterium</th>
+                            <th class="p-2 w-20">Gew. %</th>
+                            <th class="p-2 w-24">Pkt (A)</th>
+                            <th class="p-2 w-24">Pkt (B)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="nwaBody">
+                        </tbody>
+                </table>
+            </div>
+            <div id="resNWA" class="mt-6 p-4 bg-black/30 rounded border border-gray-800"></div>
+            <button onclick="addNWARow()" class="mt-4 text-xs bg-blue-600 hover:bg-blue-700 px-3 py-1 rounded">Zeile hinzufügen</button>
+        </div>
+
+    </div>
+
+    <script>
+        // Tab Logik
+        function openTab(id) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        // 1. Handelskalkulation
+        function calcHandel() {
+            const get = (id) => parseFloat(document.getElementById(id).value) || 0;
+            const lep = get('lep'), rab = get('rabatt'), sko = get('skonto'), bez = get('bezug');
+            const zielep = lep - (lep * rab/100);
+            const barep = zielep - (zielep * sko/100);
+            const einstand = barep + bez;
+            const format = (n) => n.toFixed(2) + " €";
+
+            document.getElementById('resHandel').innerHTML = `
+                <div>Listeneinkaufspreis: <b>${format(lep)}</b></div>
+                <div class="text-red-400">- Rabatt ${rab}%: -${format(lep*rab/100)} &rarr; Zieleinkaufspreis: ${format(zielep)}</div>
+                <div class="text-red-400">- Skonto ${sko}%: -${format(zielep*sko/100)} &rarr; Bareinkaufspreis: ${format(barep)}</div>
+                <div class="text-green-400">+ Bezugskosten: +${format(bez)} &rarr; <span class="highlight">Einstandspreis: ${format(einstand)}</span></div>
+            `;
+        }
+
+        // 2. Break-Even (nach Screenshot)
+        function calcBEP() {
+            const fix = parseFloat(document.getElementById('fix').value) || 0;
+            const varK = parseFloat(document.getElementById('varK').value) || 0;
+            const preis = parseFloat(document.getElementById('preis').value) || 0;
+            
+            const db = preis - varK;
+            const bep = db > 0 ? Math.ceil(fix / db) : 0;
+
+            document.getElementById('resBEP').innerHTML = `
+                <div class="text-sm">Deckungsbeitrag je Stück: <b class="text-white">${db.toFixed(2)} €</b> (${preis} - ${varK})</div>
+                <div class="text-lg mt-2">Break-Even-Menge: <span class="text-blue-400 font-bold">${bep} Stück</span></div>
+                <div class="text-sm text-gray-400 mt-2 italic">Ab Stück ${bep + 1} wird Gewinn gemacht. Gewinn je zusätzliche Einheit: ${db.toFixed(2)} €</div>
+            `;
+        }
+
+        // 3. Nutzwertanalyse
+        let nwaRows = 3;
+        function addNWARow() { nwaRows++; renderNWA(); }
+        function renderNWA() {
+            const body = document.getElementById('nwaBody');
+            body.innerHTML = "";
+            for(let i=0; i<nwaRows; i++) {
+                body.innerHTML += `
+                    <tr>
+                        <td class="p-1"><input type="text" class="w-full p-1 text-xs" value="Kriterium ${i+1}"></td>
+                        <td class="p-1"><input type="number" class="w-nwa-gew w-full p-1 text-xs" value="20" oninput="calcNWA()"></td>
+                        <td class="p-1"><input type="number" class="w-nwa-a w-full p-1 text-xs" value="5" oninput="calcNWA()"></td>
+                        <td class="p-1"><input type="number" class="w-nwa-b w-full p-1 text-xs" value="5" oninput="calcNWA()"></td>
+                    </tr>`;
+            }
+            calcNWA();
+        }
+
+        function calcNWA() {
+            const gewichte = document.getElementsByClassName('w-nwa-gew');
+            const punkteA = document.getElementsByClassName('w-nwa-a');
+            const punkteB = document.getElementsByClassName('w-nwa-b');
+            let sumA = 0, sumB = 0, totalGew = 0;
+
+            for(let i=0; i<gewichte.length; i++) {
+                let g = parseFloat(gewichte[i].value) || 0;
+                sumA += g * (parseFloat(punkteA[i].value) || 0);
+                sumB += g * (parseFloat(punkteB[i].value) || 0);
+                totalGew += g;
+            }
+
+            document.getElementById('resNWA').innerHTML = `
+                <div class="grid grid-cols-2 gap-4 text-center">
+                    <div><p class="text-xs text-gray-400">Gesamtnutzwert A</p><p class="text-xl font-bold text-blue-400">${(sumA/100).toFixed(2)}</p></div>
+                    <div><p class="text-xs text-gray-400">Gesamtnutzwert B</p><p class="text-xl font-bold text-green-400">${(sumB/100).toFixed(2)}</p></div>
+                </div>
+                <p class="text-[10px] text-center mt-2 ${totalGew != 100 ? 'text-red-500' : 'text-gray-500'}">Summe Gewichtung: ${totalGew}%</p>
+            `;
+        }
+
+        // Initialisierung
+        calcHandel();
+        calcBEP();
+        renderNWA();
+    </script>
+</body>
+</html>
